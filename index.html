@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chap Lab | Gestion Comptable</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <style>
+        :root {
+            --bg: #000000;
+            --surface: rgba(255, 255, 255, 0.1);
+            --border: rgba(255, 255, 255, 0.2);
+            --text: #ffffff;
+            --accent: #007AFF;
+            --danger: #ff3b30;
+            --success: #34c759;
+            --canvas-opacity: 1;
+        }
+
+        [data-theme="light"] {
+            --bg: #f5f5f7;
+            --surface: rgba(255, 255, 255, 0.7);
+            --border: rgba(0, 0, 0, 0.1);
+            --text: #1d1d1f;
+            --accent: #007AFF;
+            --canvas-opacity: 0.3;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); color: var(--text); transition: background 0.5s ease; min-height: 100vh; overflow-x: hidden; }
+
+        #canvas-container {
+            position: fixed; inset: 0; z-index: -1;
+            opacity: var(--canvas-opacity);
+            transition: opacity 0.5s;
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+        /* Header & Theme Toggle */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 30px 0; }
+        .logo { font-size: 1.8rem; font-weight: 800; letter-spacing: -1px; }
+        .logo span { color: var(--accent); }
+
+        .theme-toggle {
+            cursor: pointer; padding: 10px; border-radius: 50%;
+            background: var(--surface); border: 1px solid var(--border);
+            width: 45px; height: 45px; display: flex; align-items: center; justify-content: center;
+        }
+
+        /* Cards */
+        .glass-card {
+            background: var(--surface); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border); border-radius: 20px; padding: 25px;
+            margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+        .stat-label { font-size: 0.75rem; text-transform: uppercase; color: #888; font-weight: 600; }
+        .stat-value { font-size: 1.4rem; font-weight: 700; margin-top: 5px; }
+
+        /* Buttons & Inputs */
+        .btn { 
+            padding: 12px 24px; border-radius: 12px; border: none; font-weight: 600; 
+            cursor: pointer; transition: 0.3s; display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        
+        .input-field {
+            background: var(--surface); border: 1px solid var(--border);
+            padding: 12px; border-radius: 10px; color: var(--text); width: 100%;
+        }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { text-align: left; font-size: 0.8rem; color: #888; padding: 12px; border-bottom: 1px solid var(--border); }
+        td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 0.95rem; }
+
+        /* Login */
+        #login-screen {
+            position: fixed; inset: 0; background: var(--bg); z-index: 9999;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* PRINT STYLES - Clean & Structured */
+        @media print {
+            #canvas-container, .no-print, .theme-toggle, .btn, #login-screen { display: none !important; }
+            body { background: white !important; color: black !important; padding: 0; }
+            .glass-card { 
+                background: white !important; border: 1px solid #eee !important; 
+                box-shadow: none !important; backdrop-filter: none !important; padding: 10px;
+            }
+            .container { max-width: 100%; }
+            .logo { color: black !important; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+            .logo span { color: black !important; }
+            th { color: black !important; border-bottom: 2px solid #000 !important; }
+            td { border-bottom: 1px solid #eee !important; color: black !important; }
+            .stat-label { color: #555 !important; }
+            .stat-value { color: black !important; }
+        }
+
+        .modal {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(5px);
+        }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <div id="canvas-container"></div>
+
+    <div id="login-screen">
+        <div class="glass-card" style="width: 350px; text-align: center;">
+            <h1 class="logo" style="margin-bottom: 20px;">Chap <span>Lab</span></h1>
+            <input type="text" id="admin-id" class="input-field" placeholder="Identifiant" style="margin-bottom: 10px;">
+            <input type="password" id="admin-pass" class="input-field" placeholder="Mot de passe" style="margin-bottom: 20px;">
+            <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="checkLogin()">Accéder au Bilan</button>
+            <p id="error-msg" style="color:var(--danger); font-size:0.8rem; margin-top:15px; display:none;">Identifiants invalides</p>
+        </div>
+    </div>
+
+    <div id="main-app" style="display:none">
+        <div class="container">
+            <header class="header">
+                <div class="logo">Chap <span>Lab</span></div>
+                <div style="display: flex; gap: 15px; align-items: center;" class="no-print">
+                    <div class="theme-toggle" onclick="toggleTheme()" id="theme-btn">☀️</div>
+                    <button class="btn btn-outline" onclick="window.print()">🖨️ Imprimer Bilan</button>
+                </div>
+            </header>
+
+            <div class="glass-card">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div>
+                        <label class="stat-label">Gestionnaire</label>
+                        <input type="text" id="g-name" class="input-field" oninput="saveStatic()" placeholder="Nom du responsable">
+                    </div>
+                    <div>
+                        <label class="stat-label">Période du Bilan</label>
+                        <input type="date" id="g-date" class="input-field" oninput="saveStatic()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="glass-card"><div class="stat-label">Recettes Brutes</div><div id="ca" class="stat-value">0 FCFA</div></div>
+                <div class="glass-card"><div class="stat-label">Part Médecin (25%)</div><div id="p-med" class="stat-value">0 FCFA</div></div>
+                <div class="glass-card"><div class="stat-label">Part Prestataires</div><div id="p-pre" class="stat-value">0 FCFA</div></div>
+                <div class="glass-card"><div class="stat-label">Charges Fixes</div><div id="p-cha" class="stat-value">0 FCFA</div></div>
+            </div>
+
+            <div class="glass-card" style="text-align: center; border-bottom: 5px solid var(--accent);">
+                <div class="stat-label">Bilan Net (Résultat)</div>
+                <div id="net" class="stat-value" style="font-size: 2.5rem;">0 FCFA</div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                <div class="glass-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3>Actes Médicaux</h3>
+                        <button class="btn btn-primary no-print" onclick="openM('m-p')">+</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Libellé</th><th>Montant</th><th>Part (20%)</th><th class="no-print"></th></tr></thead>
+                        <tbody id="tab-p"></tbody>
+                    </table>
+                </div>
+
+                <div class="glass-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3>Charges d'Exploitation</h3>
+                        <button class="btn btn-primary no-print" onclick="openM('m-c')">+</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Désignation</th><th>Coût</th><th class="no-print"></th></tr></thead>
+                        <tbody id="tab-c"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <footer class="no-print" style="padding: 40px 0; text-align: center; opacity: 0.6;">
+                <button class="btn btn-outline" onclick="exportJSON()">💾 Sauvegarde JSON</button>
+                <button class="btn btn-outline" style="color: var(--danger);" onclick="resetAll()">🗑️ Réinitialiser Tout</button>
+            </footer>
+        </div>
+    </div>
+
+    <div id="m-p" class="modal"><div class="glass-card" style="width: 350px;">
+        <h3>Nouvel Acte</h3>
+        <input type="text" id="in-pn" class="input-field" placeholder="Nom de l'acte/Dr" style="margin: 15px 0 10px;">
+        <input type="number" id="in-pm" class="input-field" placeholder="Montant Brut">
+        <button class="btn btn-primary" style="width:100%; margin-top:15px;" onclick="addP()">Enregistrer</button>
+        <button class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="closeM('m-p')">Fermer</button>
+    </div></div>
+
+    <div id="m-c" class="modal"><div class="glass-card" style="width: 350px;">
+        <h3>Nouvelle Charge</h3>
+        <input type="text" id="in-cn" class="input-field" placeholder="Ex: Électricité" style="margin: 15px 0 10px;">
+        <input type="number" id="in-cm" class="input-field" placeholder="Montant">
+        <button class="btn btn-primary" style="width:100%; margin-top:15px;" onclick="addC()">Enregistrer</button>
+        <button class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="closeM('m-c')">Fermer</button>
+    </div></div>
+
+    <script>
+        // --- 3D BACKGROUND ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const geometry = new THREE.TorusKnotGeometry(10, 3, 100, 16);
+        const material = new THREE.MeshBasicMaterial({ color: 0x007AFF, wireframe: true, transparent: true, opacity: 0.15 });
+        const mesh = new THREE.Mesh(geometry, material);
+        scene.add(mesh);
+        camera.position.z = 30;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            mesh.rotation.y += 0.003;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- THEME ---
+        function toggleTheme() {
+            const body = document.body;
+            const btn = document.getElementById('theme-btn');
+            if(body.getAttribute('data-theme') === 'dark') {
+                body.setAttribute('data-theme', 'light');
+                btn.innerText = '🌙';
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                btn.innerText = '☀️';
+            }
+        }
+
+        // --- APP LOGIC ---
+        const ID_S = "CHAP", PW_S = "LAB2026";
+        let db = JSON.parse(localStorage.getItem('chaplab_db')) || { p:[], c:[], g:'', d:'' };
+
+        function checkLogin() {
+            const id = document.getElementById('admin-id').value.toUpperCase();
+            const pass = document.getElementById('admin-pass').value.toUpperCase();
+            if(id === ID_S && pass === PW_S) {
+                gsap.to("#login-screen", { y: -1000, duration: 0.8, ease: "power4.inOut", onComplete: () => {
+                    document.getElementById('login-screen').style.display = 'none';
+                    document.getElementById('main-app').style.display = 'block';
+                    render();
+                }});
+            } else {
+                document.getElementById('error-msg').style.display = 'block';
+            }
+        }
+
+        function openM(id) { document.getElementById(id).style.display='flex'; }
+        function closeM(id) { document.getElementById(id).style.display='none'; }
+
+        function saveStatic() {
+            db.g = document.getElementById('g-name').value;
+            db.d = document.getElementById('g-date').value;
+            save();
+        }
+
+        // RECTIFICATION : On vide les champs après l'ajout
+        function addP() {
+            const nameField = document.getElementById('in-pn');
+            const amountField = document.getElementById('in-pm');
+            const n = nameField.value, m = parseFloat(amountField.value);
+            
+            if(n && m) { 
+                db.p.push({id:Date.now(), n, m}); 
+                save(); 
+                nameField.value = ''; // Champ vidé
+                amountField.value = ''; // Champ vidé
+                closeM('m-p'); 
+            }
+        }
+
+        function addC() {
+            const nameField = document.getElementById('in-cn');
+            const amountField = document.getElementById('in-cm');
+            const n = nameField.value, m = parseFloat(amountField.value);
+            
+            if(n && m) { 
+                db.c.push({id:Date.now(), n, m}); 
+                save(); 
+                nameField.value = ''; // Champ vidé
+                amountField.value = ''; // Champ vidé
+                closeM('m-c'); 
+            }
+        }
+
+        function delP(id) { db.p = db.p.filter(x=>x.id!==id); save(); }
+        function delC(id) { db.c = db.c.filter(x=>x.id!==id); save(); }
+
+        function save() { localStorage.setItem('chaplab_db', JSON.stringify(db)); render(); }
+        function f(v) { return new Intl.NumberFormat('fr-FR').format(Math.round(v)) + " FCFA"; }
+
+        function render() {
+            document.getElementById('g-name').value = db.g || '';
+            document.getElementById('g-date').value = db.d || '';
+            
+            let tCA=0, tPre=0, tCha=0;
+            document.getElementById('tab-p').innerHTML = db.p.map(x => {
+                tCA += x.m; tPre += x.m*0.2;
+                return `<tr><td>${x.n}</td><td>${f(x.m)}</td><td style="color:var(--accent)">${f(x.m*0.2)}</td><td class="no-print"><button onclick="delP(${x.id})" style="background:none; border:none; cursor:pointer">🗑️</button></td></tr>`;
+            }).join('');
+
+            document.getElementById('tab-c').innerHTML = db.c.map(x => {
+                tCha += x.m;
+                return `<tr><td>${x.n}</td><td style="color:var(--danger)">${f(x.m)}</td><td class="no-print"><button onclick="delC(${x.id})" style="background:none; border:none; cursor:pointer">🗑️</button></td></tr>`;
+            }).join('');
+
+            const med = tCA * 0.25, net = tCA - med - tPre - tCha;
+            document.getElementById('ca').innerText = f(tCA);
+            document.getElementById('p-med').innerText = f(med);
+            document.getElementById('p-pre').innerText = f(tPre);
+            document.getElementById('p-cha').innerText = f(tCha);
+            
+            const nDiv = document.getElementById('net');
+            nDiv.innerText = f(net);
+            nDiv.style.color = net < 0 ? 'var(--danger)' : 'var(--success)';
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `ChapLab_Bilan_${new Date().toLocaleDateString()}.json`; a.click();
+        }
+
+        function resetAll() {
+            if(confirm('Attention : Cette action effacera tous les enregistrements. Confirmer ?')) { 
+                db.p=[]; db.c=[]; save(); 
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        render();
+    </script>
+</body>
+</html>
